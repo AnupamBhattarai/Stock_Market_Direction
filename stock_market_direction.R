@@ -7,6 +7,7 @@ library(caret)
 library(rpart)
 library(rpart.plot)
 library(pROC)
+library(rms)
 
 
 # Loading the dataset from ISLR2 library
@@ -14,7 +15,8 @@ library(pROC)
 Dat <- ISLR2::Smarket
 
 dim(Dat)
-
+table(Dat$Year)
+table(Dat$Year,Dat$Direction)
 summary(Dat)
 
 
@@ -42,9 +44,30 @@ barplot(table(Dat$Direction),
         ylab = "Frequency",
         main = "Class distribution")
 
+boxplot(Today~Direction, data=Dat)$stat
+abline(h=0) # why did we use cutoff zero
 
 # Distribution of the predictors
 # Histograms to visualise the data
+
+png("Boxplot.png",width=700)
+par(mfrow = c(3, 2))
+
+#report P value for each box
+boxplot(Lag1~Direction, data=Dat ,ylab = "Lag1 (% return for previous day)", cex.lab=0.8)$stat #statistically significant
+legend("top",paste("P",round(wilcox.test(Lag1~Direction, data=Dat)$p.value,3),sep="="),bty="n")
+boxplot(Lag2~Direction, data=Dat ,ylab = "Lag2 (% return for previous day)",cex.lab=0.8)
+legend("top",paste("P",round(wilcox.test(Lag2~Direction, data=Dat)$p.value,3),sep="="),bty="n")
+boxplot(Lag3~Direction, data=Dat ,ylab = "Lag3 (% return for previous day)",cex.lab=0.8)
+legend("top",paste("P",round(wilcox.test(Lag3~Direction, data=Dat)$p.value,3),sep="="),bty="n")
+boxplot(Lag4~Direction, data=Dat ,ylab = "Lag4 (% return for previous day)",cex.lab=0.8)
+legend("top",paste("P",round(wilcox.test(Lag4~Direction, data=Dat)$p.value,3),sep="="),bty="n")
+boxplot(Lag5~Direction, data=Dat ,ylab = "Lag5 (% return for previous day)",cex.lab=0.8)
+legend("top",paste("P",round(wilcox.test(Lag5~Direction, data=Dat)$p.value,3),sep="="),bty="n")
+boxplot(Volume~Direction, data=Dat ,ylab = "Volume (number of shares traded in billions)",cex.lab=0.8)
+legend("top",paste("P",round(wilcox.test(Volume~Direction, data=Dat)$p.value,3),sep="="),bty="n")
+dev.off()
+
 
 par(mfrow = c(3, 2))
 
@@ -68,33 +91,59 @@ cor(Dat[, 1:8], use = "pairwise.complete.obs")
 
 set.seed(1040)
 
+# exercise: leave one year, and predict for it, omit Year in model
+fit <- lrm(Direction ~ Year + Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
+              data = Dat)
+fit
+
+lp <- c()
+year <- c(2001,2002,2003,2004,2005)
+for (j in 1:length(year)){
+  dat <- Dat[!Dat$Year%in%year[j],]
+  dat.x <- Dat[Dat$Year%in%year[j],]
+  fitx <- lrm(Direction ~ Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
+             data = dat)
+  lpx<- predict(fitx,newdata=dat.x)
+  lp <- c(lp,lpx)
+}
+Dat$lpO <- predict(fit,newdata=Dat)
+Dat$lpV <- lp
+
+
+myROC.O <- roc(Dat$Direction, Dat$lpO)
+
+myROC.V <- roc(Dat$Direction, Dat$lpV)
+
+plot(myROC.O)
+lines(myROC.V, col=2)
+
+
+
 id <- createDataPartition(Dat$Direction, p = 0.80, list = FALSE)
 
 Train <- Dat[id, ]
 Val <- Dat[-id, ]
 
 
+ModGLM <- glm(Direction ~ Year + Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
+              data = Train,
+              family = binomial)
 # Fitting the models
 # Today is excluded because it directly determines the current market direction.
-# Year is excluded because it is a time label.
 
 # Logistic Regression
 
-ModGLM <- glm(Direction ~ Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
+ModGLM <- glm(Direction ~ Year + Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
               data = Train,
               family = binomial)
 
+summary(ModGLM)
 
 # Decision Tree
 
 ModTree <- rpart(Direction ~ Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
                  data = Train,
                  method = "class")
-
-
-# Model summary
-
-summary(ModGLM)
 
 
 # Visualising the Decision Tree
