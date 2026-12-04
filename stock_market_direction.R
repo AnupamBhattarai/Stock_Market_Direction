@@ -50,7 +50,7 @@ abline(h=0) # why did we use cutoff zero
 # Distribution of the predictors
 # Histograms to visualise the data
 
-png("Boxplot.png",width=700)
+pdf("Boxplot.pdf")
 par(mfrow = c(3, 2))
 
 #report P value for each box
