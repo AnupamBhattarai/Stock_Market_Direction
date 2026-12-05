@@ -9,11 +9,6 @@ library(pROC)
 library(rms)
 
 
-# Folder to save the plots, one pdf for each type of plot
-
-dir.create("Plots", showWarnings = FALSE)
-
-
 # Loading the dataset from ISLR2 library
 
 Dat <- ISLR2::Smarket
@@ -44,49 +39,50 @@ prop.table(table(Dat$Direction)) * 100
 
 # Visualising the class distribution
 
-pdf("Plots/Class_distribution.pdf")
+pdf("Class_distribution.pdf")
 barplot(table(Dat$Direction),
         xlab = "Market direction",
         ylab = "Frequency",
         main = "Class distribution")
 dev.off()
 
-# Distribution of the predictors
-# Boxplots of each predictor by Direction, with the Wilcoxon test P value for each box
-# All boxplots are saved in one pdf, one plot per page
-
-pdf("Plots/Boxplots.pdf")
-
 # Direction is Up when Today > 0 and Down otherwise, so the cutoff is zero
 # This is also why Today is excluded from the models
+
+pdf("Boxplot_Today.pdf")
 boxplot(Today ~ Direction, data = Dat, ylab = "Today (% return for current day)")
 abline(h = 0)
+dev.off()
 
-boxplot(Lag1 ~ Direction, data = Dat, ylab = "Lag1 (% return for previous day)")
+
+# Distribution of the predictors
+# Boxplots of each predictor by Direction, with the Wilcoxon test P value for each box
+# All boxplots are saved on one page of one pdf
+
+pdf("Boxplots.pdf", width = 7, height = 9)
+par(mfrow = c(3, 2), mar = c(4, 4, 1, 1))
+
+boxplot(Lag1 ~ Direction, data = Dat, ylab = "Lag1 (% return for previous day)", cex.lab = 0.8)
 legend("top", paste("P", round(wilcox.test(Lag1 ~ Direction, data = Dat)$p.value, 3), sep = "="), bty = "n")
-
-boxplot(Lag2 ~ Direction, data = Dat, ylab = "Lag2 (% return for 2 days previous)")
+boxplot(Lag2 ~ Direction, data = Dat, ylab = "Lag2 (% return for 2 days previous)", cex.lab = 0.8)
 legend("top", paste("P", round(wilcox.test(Lag2 ~ Direction, data = Dat)$p.value, 3), sep = "="), bty = "n")
-
-boxplot(Lag3 ~ Direction, data = Dat, ylab = "Lag3 (% return for 3 days previous)")
+boxplot(Lag3 ~ Direction, data = Dat, ylab = "Lag3 (% return for 3 days previous)", cex.lab = 0.8)
 legend("top", paste("P", round(wilcox.test(Lag3 ~ Direction, data = Dat)$p.value, 3), sep = "="), bty = "n")
-
-boxplot(Lag4 ~ Direction, data = Dat, ylab = "Lag4 (% return for 4 days previous)")
+boxplot(Lag4 ~ Direction, data = Dat, ylab = "Lag4 (% return for 4 days previous)", cex.lab = 0.8)
 legend("top", paste("P", round(wilcox.test(Lag4 ~ Direction, data = Dat)$p.value, 3), sep = "="), bty = "n")
-
-boxplot(Lag5 ~ Direction, data = Dat, ylab = "Lag5 (% return for 5 days previous)")
+boxplot(Lag5 ~ Direction, data = Dat, ylab = "Lag5 (% return for 5 days previous)", cex.lab = 0.8)
 legend("top", paste("P", round(wilcox.test(Lag5 ~ Direction, data = Dat)$p.value, 3), sep = "="), bty = "n")
-
-boxplot(Volume ~ Direction, data = Dat, ylab = "Volume (number of shares traded in billions)")
+boxplot(Volume ~ Direction, data = Dat, ylab = "Volume (number of shares traded in billions)", cex.lab = 0.8)
 legend("top", paste("P", round(wilcox.test(Volume ~ Direction, data = Dat)$p.value, 3), sep = "="), bty = "n")
 
 dev.off()
 
 
 # Histograms to visualise the data
-# All histograms are saved in one pdf, one plot per page
+# All histograms are saved on one page of one pdf
 
-pdf("Plots/Histograms.pdf")
+pdf("Histograms.pdf", width = 7, height = 9)
+par(mfrow = c(3, 2), mar = c(4, 4, 1, 1))
 
 hist(Dat$Lag1, xlab = "Lag1 (% return for previous day)", main = "")
 hist(Dat$Lag2, xlab = "Lag2 (% return for 2 days previous)", main = "")
@@ -99,14 +95,12 @@ dev.off()
 
 
 # Correlation between numeric variables
-# High correlation between predictors may indicate multicollinearity
-# Column 8 is Today, which is only shown here and is not used as a predictor
+# Column 8 is Today, and is not used as a predictor
 
 cor(Dat[, 1:8], use = "pairwise.complete.obs")
 
 
 # Leave one year out, and predict for it, omit Year in model
-# Apparent fit with Year, followed by the fit without Year for a fair comparison
 
 fit <- lrm(Direction ~ Year + Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
            data = Dat)
@@ -136,7 +130,7 @@ myROC.O <- roc(Dat$Direction, Dat$lpO, levels = c("Down", "Up"),
 myROC.V <- roc(Dat$Direction, Dat$lpV, levels = c("Down", "Up"),
                direction = "<", quiet = TRUE)
 
-pdf("Plots/ROC_Sample.pdf")
+pdf("ROC_Sample.pdf")
 plot(myROC.O, main = "In-sample vs Out-of-sample")
 lines(myROC.V, col = 2)
 legend("bottomright",
@@ -180,7 +174,7 @@ ModTree <- rpart(Direction ~ Year + Lag1 + Lag2 + Lag3 + Lag4 + Lag5 + Volume,
 
 # Visualising the Decision Tree
 
-pdf("Plots/Decision_Tree.pdf")
+pdf("Decision_Tree.pdf")
 rpart.plot(ModTree,
            type = 2,
            extra = 104,
@@ -277,7 +271,7 @@ ci.auc(rocTree)
 
 # Plotting ROC curves
 
-pdf("Plots/ROC_curve.pdf")
+pdf("ROC_curve.pdf")
 plot(rocGLM,
      col = "blue",
      lwd = 2,
